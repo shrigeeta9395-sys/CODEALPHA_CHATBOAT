@@ -1,0 +1,55 @@
+import json
+import spacy
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+# Load SpaCy model
+nlp = spacy.load("en_core_web_sm")
+
+# Load FAQs
+with open("faqs.json", "r") as file:
+    faqs = json.load(file)
+
+questions = [faq["question"] for faq in faqs]
+answers = [faq["answer"] for faq in faqs]
+
+# Preprocess function
+def preprocess(text):
+    doc = nlp(text.lower())
+    tokens = [token.lemma_ for token in doc if not token.is_stop and token.is_alpha]
+    return " ".join(tokens)
+
+# Process FAQ questions
+processed_questions = [preprocess(q) for q in questions]
+
+# Vectorization
+vectorizer = TfidfVectorizer()
+faq_vectors = vectorizer.fit_transform(processed_questions)
+
+# Chatbot logic
+def get_response(user_input):
+    processed_input = preprocess(user_input)
+    user_vector = vectorizer.transform([processed_input])
+
+    similarity = cosine_similarity(user_vector, faq_vectors)
+    index = similarity.argmax()
+    score = similarity[0][index]
+
+    if score < 0.3:
+        return "Sorry, I couldn't understand your question."
+
+    return answers[index]
+
+# CLI chatbot
+if __name__ == "__main__":
+    print("🤖 FAQ Chatbot (type 'exit' to quit)\n")
+
+    while True:
+        user_input = input("You: ")
+
+        if user_input.lower() == "exit":
+            print("Bot: Goodbye!")
+            break
+
+        response = get_response(user_input)
+        print("Bot:", response)
